@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+# The built program is attached to GitHub releases
+/TamrielManager.exe
+/dist/

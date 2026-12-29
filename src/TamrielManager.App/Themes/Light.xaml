@@ -1,0 +1,57 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="Bg" Color="#EEF2F2"/>
+  <SolidColorBrush x:Key="Rail" Color="#E3EAEA"/>
+  <SolidColorBrush x:Key="Surface" Color="#FBFDFC"/>
+  <SolidColorBrush x:Key="Raised" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="Hover" Color="#F1F5F5"/>
+  <SolidColorBrush x:Key="Selected" Color="#D0DEE0"/>
+  <SolidColorBrush x:Key="Line" Color="#D5DEDF"/>
+  <SolidColorBrush x:Key="Ink" Color="#14242A"/>
+  <SolidColorBrush x:Key="Ink2" Color="#52646B"/>
+  <SolidColorBrush x:Key="Ink3" Color="#7C8C92"/>
+  <SolidColorBrush x:Key="Accent" Color="#17404A"/>
+  <SolidColorBrush x:Key="AccentInk" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="SevDisabled" Color="#7E8B91"/>
+  <SolidColorBrush x:Key="SevOk" Color="#078A1B"/>
+  <SolidColorBrush x:Key="SevInfo" Color="#257DE0"/>
+  <SolidColorBrush x:Key="SevWarning" Color="#E39A00"/>
+  <SolidColorBrush x:Key="SevCritical" Color="#CC3335"/>
+  <SolidColorBrush x:Key="DiffAdd" Color="#D5F0DD"/>
+  <SolidColorBrush x:Key="DiffDel" Color="#FADADB"/>
+  <SolidColorBrush x:Key="DiffMark" Color="#FDEFC9"/>
+  <SolidColorBrush x:Key="Viewport" Color="#E2EAEB"/>
+  <SolidColorBrush x:Key="Scrim" Color="#7014242A"/>
+  <!-- Fluent controls (check boxes, trees, fields) take the same accent -->
+  <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#17404A"/>
+  <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#17404A"/>
+  <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#17404A"/>
+  <SolidColorBrush x:Key="SystemAccentColorPrimaryBrush" Color="#17404A"/>
+  <SolidColorBrush x:Key="SystemAccentColorSecondaryBrush" Color="#17404A"/>
+  <SolidColorBrush x:Key="SystemAccentColorTertiaryBrush" Color="#17404A"/>
+  <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#17404A"/>
+  <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#17404A"/>
+  <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForeground" Color="#17404A"/>
+  <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#17404A" Opacity="0.9"/>
+  <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#17404A" Opacity="0.8"/>
+  <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="#17404A" Opacity="0.4"/>
+  <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="ComboBoxBackground" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#D0DEE0"/>
+  <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#D0DEE0"/>
+  <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#D5DEDF"/>
+  <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#D5DEDF"/>
+  <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#17404A"/>
+  <SolidColorBrush x:Key="ContextMenuBackground" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="ContextMenuBorderBrush" Color="#D5DEDF"/>
+  <SolidColorBrush x:Key="FlyoutBackground" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="ToolTipBackground" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="ToolTipBackgroundBrush" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#D5DEDF"/>
+  <SolidColorBrush x:Key="TextControlBackground" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#EDF2F1"/>
+  <SolidColorBrush x:Key="TextControlFocusedBorderBrush" Color="#17404A"/>
+  <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#D0DEE0"/>
+  <SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver" Color="#F1F5F5"/>
+</ResourceDictionary>

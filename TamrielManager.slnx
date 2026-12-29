@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TamrielManager.App/TamrielManager.App.csproj" />
+    <Project Path="src/TamrielManager.Cli/TamrielManager.Cli.csproj" />
+    <Project Path="src/TamrielManager.Core/TamrielManager.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TamrielManager.Tests/TamrielManager.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/BrandKit/BrandKit.csproj" />
+  </Folder>
+</Solution>
