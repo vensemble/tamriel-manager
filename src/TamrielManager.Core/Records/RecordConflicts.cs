@@ -36,6 +36,8 @@ public sealed class RecordConflict
     public IReadOnlyList<LostChange> Lost { get; set; } = [];
     /// <summary>More than one non-official plugin is involved (otherwise this is a plain vanilla override).</summary>
     public required bool MultiMod { get; init; }
+    /// <summary>Part of the record could not be read, so the result must not be reused.</summary>
+    internal bool Incomplete { get; set; }
     public string Category => RecordTypes.Category(Type);
     public string TypeText => RecordTypes.Name(Type);
     public string PluginsText => string.Join("  →  ", Chain.Select(c => c.Plugin.Name));
@@ -64,6 +66,8 @@ public static class RecordTypes
 public sealed class RecordConflictEngine(RecordDecoder decoder)
 {
     private readonly ConcurrentDictionary<string, (long, DateTime, RecordIndex)> _index = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Results of the last complete run, by the winning plugin's file and record position.</summary>
+    private Dictionary<(string, int), RecordConflict> _last = [];
 
     public RecordIndex Index(PluginEntry p, CancellationToken ct = default)
     {
@@ -126,17 +130,36 @@ public sealed class RecordConflictEngine(RecordDecoder decoder)
         Log.Info($"Records: indexed {indexes.Sum(i => i?.Records.Length ?? 0):N0} in {sw.ElapsedMilliseconds} ms, {found.Count:N0} overridden");
         progress?.Report((0.5, $"Comparing {found.Count:N0} overridden records"));
 
+        // Most changes leave most records alone: only chains whose plugins or files changed are decoded again.
+        var known = _last; var todo = found.Where(f => !Reuse(f.C, known)).ToList();
         // Decode in slices so peak memory stays bounded even with hundreds of thousands of overrides.
         const int slice = 2500; int finished = 0;
-        for (int s = 0; s < found.Count; s += slice)
+        for (int s = 0; s < todo.Count; s += slice)
         {
-            var part = found.GetRange(s, Math.Min(slice, found.Count - s));
+            var part = todo.GetRange(s, Math.Min(slice, todo.Count - s));
             var decoded = decoder.DecodeMany(part.SelectMany(f => f.Chain).GroupBy(c => c.P, c => c.R).Select(g => (g.Key, order[g.Key], indexes[g.Key]!, g.Distinct().ToArray())).ToList(), po);
             Parallel.ForEach(part, po, f => Classify(f.C, f.Chain.Select(c => decoded[c]).ToList()));
-            finished += part.Count; progress?.Report((0.5 + 0.5 * finished / found.Count, $"Compared {finished:N0} of {found.Count:N0} records"));
+            finished += part.Count; progress?.Report((0.5 + 0.5 * finished / todo.Count, $"Compared {finished:N0} of {todo.Count:N0} records"));
         }
-        Log.Info($"Records: decoded and compared after {sw.ElapsedMilliseconds} ms");
+        _last = found.Where(f => !f.C.Incomplete).ToDictionary(f => (f.C.Winner.FilePath, f.C.Chain[^1].Record), f => f.C);
+        Log.Info($"Records: compared {todo.Count:N0}, reused {found.Count - todo.Count:N0} after {sw.ElapsedMilliseconds} ms");
         return new(found.Select(f => f.C).OrderByDescending(c => c.Severity).ThenBy(c => c.Type).ThenBy(c => c.EditorId).ToList(), bad, vanilla);
+    }
+
+    /// <summary>Copies the earlier result when every plugin in the chain is the same file at the same position in the chain.</summary>
+    private static bool Reuse(RecordConflict c, Dictionary<(string, int), RecordConflict> last)
+    {
+        if (!last.TryGetValue((c.Winner.FilePath, c.Chain[^1].Record), out var old) || old.Chain.Count != c.Chain.Count) return false;
+        for (int i = 0; i < c.Chain.Count; i++)
+        {
+            var (p, r) = c.Chain[i]; var (q, s) = old.Chain[i];
+            if (r != s || p.Size != q.Size || p.Modified != q.Modified || p.IsOfficial != q.IsOfficial || !p.FilePath.Equals(q.FilePath, StringComparison.OrdinalIgnoreCase)) return false;
+            // Texts of localized mods live in separate files that can change on their own.
+            if (!p.IsOfficial && p.Header?.Flags.HasFlag(PluginFlags.Localized) == true) return false;
+        }
+        c.EditorId = old.EditorId; c.Name = old.Name; c.Kind = old.Kind; c.Severity = old.Severity; c.Explanation = old.Explanation;
+        c.Lost = old.Lost.Count == 0 ? [] : old.Lost.Select(l => l with { Loser = c.Chain.First(x => x.Plugin.FilePath.Equals(l.Loser.FilePath, StringComparison.OrdinalIgnoreCase)).Plugin }).ToList();
+        return true;
     }
 
     public IReadOnlyList<DecodedRecord> DecodeChain(RecordConflict c) =>
@@ -147,7 +170,7 @@ public sealed class RecordConflictEngine(RecordDecoder decoder)
         var win = v[^1]; c.EditorId = v.Select(x => x.EditorId).LastOrDefault(x => x.Length > 0) ?? ""; c.Name = win.Name;
         if (v.FirstOrDefault(x => x.Error is not null) is { } bad)
         {
-            c.Kind = RecordConflictKind.Conflict; c.Severity = Severity.Warning;
+            c.Incomplete = true; c.Kind = RecordConflictKind.Conflict; c.Severity = Severity.Warning;
             c.Explanation = $"Part of this record could not be decoded, so the result is incomplete: {bad.Error}"; 
         }
         // The last official version is the baseline; otherwise the plugin that created the record.

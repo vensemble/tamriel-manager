@@ -31,9 +31,9 @@ public sealed class UserModInfo { public string? Category { get; set; } public s
 
 public sealed record Analysis(FileConflictEngine.Result Files, RecordConflictEngine.Result Records, IReadOnlyList<Diagnostic> Diagnostics, IReadOnlyDictionary<string, Severity> ModStatus, TimeSpan Elapsed, bool RecordsIncluded)
 {
-    public int FileConflictCount => Files.Conflicts.Count(c => c.MultiMod && c.Kind != FileConflictKind.Identical);
-    public int RecordConflictCount => Records.Conflicts.Count(c => c.Kind is RecordConflictKind.Conflict or RecordConflictKind.Critical);
-    public int VanillaFilesReplaced => Files.Conflicts.Count(c => c.Original is not null && !c.Winner.IsGame && c.Kind != FileConflictKind.Identical);
+    public int FileConflictCount { get; } = Files.Conflicts.Count(c => c.MultiMod && c.Kind != FileConflictKind.Identical);
+    public int RecordConflictCount { get; } = Records.Conflicts.Count(c => c.Kind is RecordConflictKind.Conflict or RecordConflictKind.Critical);
+    public int VanillaFilesReplaced { get; } = Files.Conflicts.Count(c => c.Original is not null && !c.Winner.IsGame && c.Kind != FileConflictKind.Identical);
 }
 
 /// <summary>Owns the loaded state of one Skyrim setup and coordinates the engines. All write paths snapshot state first.</summary>
@@ -124,6 +124,14 @@ public sealed class ModSession
         if (rest.Count > 0) yield return E("::loose", "Loose files in Data", ModKind.Unmanaged, rest, "Manually installed");
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long, DateTime, PluginHeader)> _headers = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Every change rebuilds the plugin list, but plugin files themselves rarely change.</summary>
+    private PluginHeader Header(string path, LooseFile f)
+    {
+        if (_headers.TryGetValue(path, out var c) && c.Item1 == f.Size && c.Item2 == f.ModifiedUtc) return c.Item3;
+        var h = PluginHeader.Read(path); _headers[path] = (f.Size, f.ModifiedUtc, h); return h;
+    }
+
     private void LoadPlugins()
     {
         var winners = new Dictionary<string, (ModEntry, LooseFile)>(StringComparer.OrdinalIgnoreCase);
@@ -133,7 +141,7 @@ public sealed class ModSession
         var entries = winners.AsParallel().WithDegreeOfParallelism(4).Select(w =>
         {
             var (m, f) = w.Value; var path = Path.Combine(m.RootPath, f.RelativePath); PluginHeader? h = null; string? err = null;
-            try { h = PluginHeader.Read(path); } catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { err = e.Message; }
+            try { h = Header(path, f); } catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { err = e.Message; }
             bool i = imp.Contains(w.Key);
             return new PluginEntry { Name = w.Key, FilePath = path, Owner = m, Header = h, ParseError = err, Size = f.Size, Modified = f.ModifiedUtc, IsImplicit = i, IsOfficial = i, Active = i || active.Contains(w.Key) };
         }).ToList();

@@ -68,7 +68,8 @@ public sealed class FileConflict
     public string TypeText => FileTypes.Describe(Path);
     public string WinnerText => Winner.Source.Label;
     public string LosersText => string.Join(", ", Losers.Select(l => l.Mod.Name).Distinct());
-    public bool MultiMod => Providers.Where(p => !p.IsGame).Select(p => p.Mod.Id).Distinct().Skip(1).Any();
+    private bool? _multi;
+    public bool MultiMod => _multi ??= Providers.Where(p => !p.IsGame).Select(p => p.Mod.Id).Distinct().Skip(1).Any();
 }
 
 public static class FileTypes
@@ -102,7 +103,7 @@ public sealed class FileConflictEngine(ArchiveCache archives)
         var enabled = ascending.Where(m => m.Enabled && m.Kind != ModKind.Separator).ToList();
         // Same archive name in several mods: only the highest priority copy exists in the virtual Data folder.
         var bsa = new Dictionary<string, ModEntry>(StringComparer.OrdinalIgnoreCase);
-        foreach (var m in enabled) foreach (var f in m.Files) if (!f.RelativePath.Contains('\\') && Path.GetExtension(f.RelativePath).ToLowerInvariant() is ".bsa" or ".ba2" && !f.RelativePath.Contains('\\')) bsa[f.RelativePath] = m;
+        foreach (var m in enabled) foreach (var f in m.Files) if (!f.RelativePath.Contains('\\') && Path.GetExtension(f.RelativePath).ToLowerInvariant() is ".bsa" or ".ba2") bsa[f.RelativePath] = m;
         var list = new List<FileSource>(); var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Arc(string name, bool loaded)
         {
@@ -131,7 +132,7 @@ public sealed class FileConflictEngine(ArchiveCache archives)
         // Mod files first; the 250k vanilla entries are only consulted for paths a mod actually touches.
         foreach (var s in sources.Where(s => s.Loaded && s.Mod.Kind != ModKind.Game))
         { foreach (var f in FilesOf(s)) (map.TryGetValue(f.Path, out var l) ? l : map[f.Path] = new(1)).Add(f); ct.ThrowIfCancellationRequested(); }
-        if (map.Count > 0) foreach (var s in sources.Where(s => s.Loaded && s.Mod.Kind == ModKind.Game)) foreach (var f in FilesOf(s)) if (map.TryGetValue(f.Path, out var l)) l.Add(f);
+        if (map.Count > 0) foreach (var s in sources.Where(s => s.Loaded && s.Mod.Kind == ModKind.Game)) AddOverlaps(s, map);
         progress?.Report((0.3, "Comparing overlapping files"));
 
         var list = new List<FileConflict>();
@@ -151,6 +152,14 @@ public sealed class FileConflictEngine(ArchiveCache archives)
             var k = Interlocked.Increment(ref n); if ((k & 255) == 0) progress?.Report((0.3 + 0.7 * k / list.Count, $"Compared {k:N0} of {list.Count:N0} files"));
         });
         return new(sources, list.OrderByDescending(c => c.Severity).ThenBy(c => c.Path, StringComparer.OrdinalIgnoreCase).ToList());
+    }
+
+    /// <summary>Adds the game's copy of each mapped path. The path is checked first because almost none of the 250k entries match.</summary>
+    private void AddOverlaps(FileSource s, Dictionary<string, List<FileProvider>> map)
+    {
+        if (s.ArchivePath is null) { foreach (var f in FilesOf(s)) if (map.TryGetValue(f.Path, out var l)) l.Add(f); return; }
+        if (s.Problem is not null) return; var a = archives.Get(s.ArchivePath);
+        foreach (var p in a.Paths) if (map.TryGetValue(p, out var l)) l.Add(new(s, p, 0, a));
     }
 
     private void Classify(FileConflict c, Dictionary<string, HashSet<string>> masters, Dictionary<string, List<string>> plugins)

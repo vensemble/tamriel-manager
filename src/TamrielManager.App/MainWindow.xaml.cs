@@ -94,6 +94,7 @@ public partial class MainWindow : Window
         foreach (var (p, n, g, _) in Items) yield return new(n, "Page", g, () => Vm.Page = p); const string act = "\uE945";
         yield return new("Analyze now", "Action", act, () => Vm.AnalyzeCommand.Execute(null)); yield return new("Rescan folders", "Action", act, () => Vm.RefreshCommand.Execute(null)); yield return new("Sort plugins", "Action", act, () => Vm.SortPluginsCommand.Execute(null)); if (Vm.IsStandalone) yield return new("Deploy to the game folder", "Action", act, () => Vm.DeployCommand.Execute(null));
         yield return new("Show the conflict map", "Action", act, () => Vm.ShowConflicts("Map")); yield return new("Show serious problems", "Action", act, () => Vm.ShowDiagnostics("Critical")); yield return new("Switch between dark and light", "Action", act, () => App.Current.SetTheme(!Vm.Settings.LightTheme)); yield return new("Download the LOOT masterlist", "Action", act, () => Vm.DownloadMasterlistCommand.Execute(null));
+        yield return new("Author: Vensemble on GitHub", "Link", "\uE8A7", () => Links.Open(Links.Author));
         foreach (var p in Vm.Profiles.Where(p => p != Vm.ActiveProfile)) yield return new($"Switch to profile {p}", "Profile", "\uE77B", () => _ = Vm.SwitchProfileAsync(p));
         foreach (var m in Vm.Mods.Where(m => !m.IsSeparator)) yield return new(m.Name, m.Enabled ? "Mod" : "Mod, disabled", "\uE74C", () => Vm.FindMod(m.Mod)); foreach (var p in Vm.Plugins) yield return new(p.Name, p.Active ? "Plugin" : "Plugin, inactive", "\uEA86", () => Vm.FindPlugin(p.Name));
     }

@@ -10,6 +10,7 @@
         <StackPanel Grid.Column="2"><Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="Mod status" Style="{StaticResource H2}" Margin="0,0,0,12"/><c:StatusBar x:Name="Bar" Height="12"/><WrapPanel x:Name="Legend" Margin="0,12,0,0"/></StackPanel></Border>
           <Border Style="{StaticResource Panel}" Margin="0,14,0,0"><StackPanel><TextBlock Text="Plugin slots" Style="{StaticResource H2}" Margin="0,0,0,8"/><StackPanel x:Name="Slots"/></StackPanel></Border>
           <Border x:Name="TypesBox" Style="{StaticResource Panel}" Margin="0,14,0,0"><StackPanel><TextBlock Text="Record conflicts by type" Style="{StaticResource H2}" Margin="0,0,0,8"/><StackPanel x:Name="Types"/></StackPanel></Border></StackPanel>
-      </Grid></StackPanel>
+      </Grid>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0"><TextBlock Text="Created by" Style="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"/><Button Style="{StaticResource Link}" FontSize="12" Margin="0" Padding="5,2" c:Links.Url="{x:Static c:Links.Author}" AutomationProperties.Name="Vensemble on GitHub"><StackPanel Orientation="Horizontal"><TextBlock Text="Vensemble"/><TextBlock Text="&#xE8A7;" Style="{StaticResource Icon}" FontSize="10" Margin="5,1,0,0" VerticalAlignment="Center"/></StackPanel></Button></StackPanel></StackPanel>
   </Grid></ScrollViewer>
 </v:PageBase>

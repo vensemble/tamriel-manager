@@ -42,7 +42,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private ModSession? _session; [ObservableProperty] private Analysis? _analysisResult;
     [ObservableProperty] private bool _isBusy; [ObservableProperty] private double _progress; [ObservableProperty] private string _status = "Starting"; [ObservableProperty] private Page _page;
     [ObservableProperty] private string? _openError; [ObservableProperty] private bool _deployPending;
-    public ObservableCollection<ModRow> Mods { get; } = []; public ObservableCollection<PluginRow> Plugins { get; } = []; public ObservableCollection<string> Profiles { get; } = [];
+    public RowList<ModRow> Mods { get; } = []; public RowList<PluginRow> Plugins { get; } = []; public ObservableCollection<string> Profiles { get; } = [];
     public string ActiveProfile { get => Session?.Workspace.ActiveProfile ?? ""; set { if (value is { Length: > 0 } && Session is not null && value != Session.Workspace.ActiveProfile) _ = SwitchProfileAsync(value); } }
     public bool IsStandalone => Session?.Workspace.Kind == WorkspaceKind.Standalone; public bool HasSession => Session is not null;
     /// <summary>Raised on the UI thread whenever scan or analysis data changed.</summary>
@@ -96,12 +96,12 @@ public sealed partial class MainViewModel : ObservableObject
             foreach (var c in a.Files.Conflicts.Where(c => c.MultiMod && c.Kind != FileConflictKind.Identical)) { if (!c.Winner.IsGame) Inc(wins, c.Winner.Mod.Id); foreach (var l in c.Losers.Where(l => !l.IsGame).Select(l => l.Mod.Id).Distinct()) if (l != c.Winner.Mod.Id) Inc(losses, l); }
             foreach (var c in a.Records.Conflicts.Where(c => c.Severity >= Severity.Warning)) foreach (var id in c.Lost.Where(l => !l.Acknowledged).Select(l => l.Loser.Owner.Id).Append(c.Winner.Owner.Id).Distinct()) Inc(recs, id);
         }
-        Mods.Clear(); foreach (var m in Session?.Mods.Where(m => m.Kind != ModKind.Game) ?? []) Mods.Add(new ModRow(m) { Status = a?.ModStatus.GetValueOrDefault(m.Id, Severity.Disabled) ?? (m.Enabled ? Severity.Ok : Severity.Disabled), Wins = wins.GetValueOrDefault(m.Id), Losses = losses.GetValueOrDefault(m.Id), Records = recs.GetValueOrDefault(m.Id) });
+        Mods.Replace((Session?.Mods.Where(m => m.Kind != ModKind.Game) ?? []).Select(m => new ModRow(m) { Status = a?.ModStatus.GetValueOrDefault(m.Id, Severity.Disabled) ?? (m.Enabled ? Severity.Ok : Severity.Disabled), Wins = wins.GetValueOrDefault(m.Id), Losses = losses.GetValueOrDefault(m.Id), Records = recs.GetValueOrDefault(m.Id) }));
         var issues = Session?.LoadOrderIssues.Select(i => i.Plugin).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? []; var pc = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var worst = new Dictionary<string, Severity>(StringComparer.OrdinalIgnoreCase); void Up(string? n, Severity s) { if (n is not null && s > worst.GetValueOrDefault(n)) worst[n] = s; }
         foreach (var c in a?.Records.Conflicts.Where(c => c.Severity >= Severity.Warning) ?? []) foreach (var n in c.Lost.Where(l => !l.Acknowledged).Select(l => l.Loser.Name).Append(c.Winner.Name).Distinct()) { Inc(pc, n); Up(n, c.Severity); }
         foreach (var d in a?.Diagnostics.Where(d => d.Severity >= Severity.Warning) ?? []) Up(d.Plugin, d.Severity);
-        Plugins.Clear(); foreach (var p in Session?.Plugins ?? []) Plugins.Add(new PluginRow(p) { Status = !p.Active ? Severity.Disabled : issues.Contains(p.Name) ? Severity.Critical : worst.GetValueOrDefault(p.Name) is var w && w > Severity.Ok ? w : Severity.Ok, Conflicts = pc.GetValueOrDefault(p.Name) });
+        Plugins.Replace((Session?.Plugins ?? []).Select(p => new PluginRow(p) { Status = !p.Active ? Severity.Disabled : issues.Contains(p.Name) ? Severity.Critical : worst.GetValueOrDefault(p.Name) is var w && w > Severity.Ok ? w : Severity.Ok, Conflicts = pc.GetValueOrDefault(p.Name) }));
         if (Session is { } ses) { var ms = ses.Mods; var ps = ses.Plugins; _sources = new(() => ses.FileEngine.BuildSources(ses.Game, ms, ps)); }
         Profiles.Clear(); foreach (var p in Session?.Workspace.Profiles ?? []) Profiles.Add(p);
         _ = UpdateDeployPending();
@@ -126,10 +126,16 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] public async Task AnalyzeAsync()
     {
         if (Session is not { } s) return; _analysis?.Cancel(); var cts = _analysis = new CancellationTokenSource(); await _gate.WaitAsync(); if (cts.IsCancellationRequested) { _gate.Release(); return; } IsBusy = true; Status = "Analyzing";
-        try { var p = Reporter(); var r = await Task.Run(() => s.Analyze(Settings.AnalyzeRecords, p, cts.Token), cts.Token); AnalysisResult = r; Status = $"Analysis finished in {r.Elapsed.TotalSeconds:F1} s"; Rebuild(); }
+        try { var p = Reporter(); var r = await Task.Run(() => s.Analyze(Settings.AnalyzeRecords, p, cts.Token), cts.Token); AnalysisResult = r; Status = $"Analysis finished in {r.Elapsed.TotalSeconds:F1} s"; Rebuild(); _ = TrimAsync(cts.Token); }
         catch (OperationCanceledException) { Status = "Analysis cancelled"; }
         catch (Exception e) { Log.Error("Analysis", e); Status = "Analysis failed"; Dialogs.Error("Analysis failed", e.GetBaseException().Message); }
         finally { IsBusy = false; _gate.Release(); }
+    }
+    /// <summary>An analysis leaves a lot of short-lived memory behind. Hand it back to Windows once things are quiet, because the game may start next.</summary>
+    private static async Task TrimAsync(CancellationToken superseded)
+    {
+        try { await Task.Delay(2000, superseded); } catch (OperationCanceledException) { return; }
+        await Task.Run(() => GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true));
     }
     [RelayCommand] private void Cancel() => _analysis?.Cancel();
     [RelayCommand] public void Go(Page p) => Page = p;

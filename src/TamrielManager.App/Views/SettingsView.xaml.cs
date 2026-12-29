@@ -7,12 +7,13 @@ using TamrielManager.Core.Workspaces;
 
 namespace TamrielManager.App.Views;
 
-public partial class SettingsView : PageBase
+public partial class SettingsView : PageBase, IDemo
 {
+    public IReadOnlyList<string> DemoStates => ["Top", "About"]; public Task ShowDemo(string n) { if (n == "About") About.BringIntoView(); return Task.CompletedTask; }
     private bool _loading;
     public SettingsView()
     {
-        InitializeComponent(); foreach (var r in new[] { KStand, KMo2, KVx }) r.Checked += (_, _) => Panels(); static string? Dir(string t) { var d = new OpenFolderDialog { Title = t }; return d.ShowDialog() == true ? d.FolderName : null; } static string? Fil(string f) { var d = new OpenFileDialog { Filter = f }; return d.ShowDialog() == true ? d.FileName : null; }
+        InitializeComponent(); VersionText.Text = $"Version {typeof(App).Assembly.GetName().Version!.ToString(3)}"; foreach (var r in new[] { KStand, KMo2, KVx }) r.Checked += (_, _) => Panels(); static string? Dir(string t) { var d = new OpenFolderDialog { Title = t }; return d.ShowDialog() == true ? d.FolderName : null; } static string? Fil(string f) { var d = new OpenFileDialog { Filter = f }; return d.ShowDialog() == true ? d.FileName : null; }
         GameB.Click += (_, _) => { if (Dir("Skyrim Special Edition folder") is { } p) Game.Text = p; }; ModsB.Click += (_, _) => { if (Dir("Mod storage folder") is { } p) ModsP.Text = p; }; VxB.Click += (_, _) => { if (Dir("Vortex staging folder") is { } p) Vx.Text = p; }; Mo2B.Click += (_, _) => { if (Fil("ModOrganizer.ini|ModOrganizer.ini") is { } p) Mo2.Text = p; }; LootB.Click += (_, _) => { if (Fil("LOOT|LOOT.exe") is { } p) { Loot.Text = p; Vm.Settings.LootExe = p; Vm.SaveSettings(); LootInfo(); } }; Loot.LostFocus += (_, _) => { Vm.Settings.LootExe = N(Loot.Text); Vm.SaveSettings(); LootInfo(); };
         ApplyB.Click += async (_, _) => await Open(); LogB.Click += (_, _) => OpenFolder(Vm.Paths.Logs); Light.Click += (_, _) => App.Current.SetTheme(Light.IsChecked == true);
         foreach (var c in new[] { Auto, Recs, Watch }) c.Click += (_, _) => { Vm.Settings.AutoAnalyze = Auto.IsChecked == true; Vm.Settings.AnalyzeRecords = Recs.IsChecked == true; Vm.Settings.WatchFolders = Watch.IsChecked == true; Vm.SaveSettings(); };

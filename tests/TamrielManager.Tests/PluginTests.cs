@@ -100,6 +100,15 @@ public class RecordTests
         Action<SkyrimMod> Own() => m => { var k = m.Keywords.AddNew("K"); (Guard(m).Keywords ??= new()).Add(k.ToLink()); };
         var c = Assert.Single(Run((Mod("A.esp", Own()), S), (Mod("B.esp", Own()), S)).Conflicts); Assert.Equal(RecordConflictKind.Conflict, c.Kind);
     }
+    /// <summary>A second analysis reuses results, so it must notice changed files, changed order and removed plugins, and point at the new plugin objects.</summary>
+    [Fact] public void Repeated_analysis_reuses_only_what_is_unchanged()
+    {
+        var d = TestKit.Temp("rec"); var v = Vanilla().Save(d); var a = Mod("A.esp", m => { Guard(m).Weight = 80; Loot(m).ChanceNone = new Noggog.Percent(0.05); }).Save(d, S); var b = Mod("B.esp", m => Guard(m).Height = 2).Save(d, S); var e = new RecordConflictEngine(new RecordDecoder(d, Language.English));
+        List<PluginEntry> L(params string[] mods) => [Load(v, true), .. mods.Select(m => Load(m))]; RecordConflict G(RecordConflictEngine.Result r) => r.Conflicts.Single(c => c.EditorId == "Guard");
+        var first = G(e.Analyze(L(a, b))); var order = L(a, b); var again = G(e.Analyze(order)); Assert.NotSame(first, again); Assert.Equal((first.Kind, first.Severity, first.Explanation, first.Name), (again.Kind, again.Severity, again.Explanation, again.Name)); Assert.Same(order[1], Assert.Single(again.Lost).Loser); Assert.Same(order[2], again.Winner);
+        Assert.Equal("A.esp", G(e.Analyze(L(b, a))).Winner.Name); Assert.Empty(G(e.Analyze(L(a))).Lost); Assert.Equal(RecordConflictKind.Conflict, G(e.Analyze(L(a, b))).Kind);
+        Mod("B.esp", m => { Guard(m).Weight = 80; Guard(m).Height = 2; }).Save(d, S); File.SetLastWriteTimeUtc(b, DateTime.UtcNow.AddMinutes(1)); Assert.Equal(RecordConflictKind.Harmless, G(e.Analyze(L(a, b))).Kind);
+    }
     [Fact] public void Localized_vanilla_names_are_resolved()
     {
         var d = TestKit.Temp("loc"); var v = Vanilla(); v.Npcs.First().Name = "Whiterun Guard"; v.UsingLocalization = true; var esm = Load(v.Save(d), true); Assert.True(Directory.Exists(Path.Combine(d, "Strings")));
